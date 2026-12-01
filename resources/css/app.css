@@ -188,6 +188,11 @@ html[data-plant-theme="dark"] {
     color: #fffaf0;
 }
 
+.plant-app > header {
+    background-color: var(--plant-paper);
+    border-bottom: 1px solid var(--plant-line);
+    box-shadow: none;
+}
 .plant-app--editorial {
     --plant-canvas: #fff;
     --plant-paper: var(--plant-canvas);

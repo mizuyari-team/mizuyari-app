@@ -1,4 +1,4 @@
-<x-app-layout>
+<x-app-layout plant-theme>
     <x-slot name="header">
         <h2 class="text-xl font-semibold text-gray-800">
             水やり記録を編集
@@ -8,8 +8,8 @@
     <div class="py-6">
         <div class="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
             <form method="POST"
-                  action="{{ route('plants.watering-logs.update', [$plant, $wateringLog]) }}"
-                  class="space-y-5 rounded-lg bg-white p-6 shadow">
+                action="{{ route('plants.watering-logs.update', [$plant, $wateringLog]) }}"
+                class="plant-paper space-y-5 rounded-xl border p-6 shadow-sm">
                 @csrf
                 @method('PUT')
 
@@ -50,10 +50,11 @@
                 </div>
 
                 <div class="flex items-center gap-4">
-                    <x-primary-button>保存する</x-primary-button>
+                    <button type="submit" class="plant-primary inline-flex min-h-11 items-center rounded-md px-4 text-sm font-semibold">
+                        保存する
+                    </button>
 
-                    <a href="{{ route('plants.watering-logs.index', $plant) }}"
-                       class="text-sm text-gray-600 hover:text-gray-900">
+                    <a href="{{ route('plants.watering-logs.index', $plant) }}" class="text-sm text-gray-600 hover:text-gray-900">
                         キャンセル
                     </a>
                 </div>
