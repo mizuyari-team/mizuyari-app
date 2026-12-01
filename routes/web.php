@@ -41,6 +41,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/demo/notify', [DemoController::class, 'notify'])->name('demo.notify');
 
     Route::get('/plants/{plant}/photo', [PlantController::class, 'photo'])->name('plants.photo');
+    Route::get('/plants/{plant}/watering-logs/{wateringLog}/photo', [WateringLogEntryController::class, 'photo'])
+        ->scopeBindings()
+        ->name('plants.watering-logs.photo');
 
     Route::resource('plants', PlantController::class);
     Route::resource('plants.watering-logs', WateringLogEntryController::class)
