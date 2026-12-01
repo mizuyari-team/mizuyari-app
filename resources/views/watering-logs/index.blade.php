@@ -1,4 +1,5 @@
 <x-app-layout plant-theme>
+    <x-plant-status />
     <x-slot name="header">
         <h2 class="text-xl font-semibold text-[color:var(--plant-ink)]">
             {{ $plant->name }} の水やり履歴

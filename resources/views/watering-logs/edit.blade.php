@@ -49,13 +49,12 @@
                     <x-input-error :messages="$errors->get('memo')" class="mt-2" />
                 </div>
 
-                <button type="submit"
-                    class="plant-primary inline-flex min-h-11 items-center rounded-md px-4 text-sm font-semibold">
-                    保存する
-                </button>
+                <div class="flex items-center gap-4">
+                    <button type="submit" class="plant-primary inline-flex min-h-11 items-center rounded-md px-4 text-sm font-semibold">
+                        保存する
+                    </button>
 
-                    <a href="{{ route('plants.watering-logs.index', $plant) }}"
-                       class="text-sm text-gray-600 hover:text-gray-900">
+                    <a href="{{ route('plants.watering-logs.index', $plant) }}" class="text-sm text-gray-600 hover:text-gray-900">
                         キャンセル
                     </a>
                 </div>
