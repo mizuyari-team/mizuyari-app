@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Plant;
+use App\Services\LineNotifier;
 use App\Services\PredictionService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -111,8 +112,9 @@ class DemoController extends Controller
 
     /**
      * 渇き検知（水分30%未満）時のデモ通知エンドポイント（F-14）
+     * LINE連携済みなら実際にLINEへプッシュ送信し、結果を画面の通知ログ用に返す
      */
-    public function notify(Request $request): JsonResponse
+    public function notify(Request $request, LineNotifier $line): JsonResponse
     {
         $validated = $request->validate([
             'demo_day' => ['required', 'numeric', 'min:0', 'max:21'],
@@ -126,14 +128,21 @@ class DemoController extends Controller
         $lineLinked = ! empty($user->line_user_id);
         $moisturePercent = (int) floor((float) $validated['moisture']);
 
-        // TODO(F-09/F-14): 通知担当者が既存のLINE送信サービスをここへ接続する
-        // 例: if ($lineLinked) { $lineNotifier->sendWateringAlert($user, $plant); }
+        $text = "【水やり記録デモ】{$plant->name}の水分が{$moisturePercent}%に下がりました。水やりしてください。";
+        $lineSent = $lineLinked && $line->push($user->line_user_id, $text);
+
+        $result = match (true) {
+            $lineSent => 'LINE送信完了',
+            $lineLinked => 'LINE送信に失敗しました',
+            default => 'LINE未連携のため画面のみ',
+        };
 
         return response()->json([
             'status' => 'ok',
             'sent_at' => $sentAt,
             'line_linked' => $lineLinked,
-            'message' => "【渇き検知】{$plant->name}の水分が{$moisturePercent}%に低下しました（LINE送信は未接続）",
+            'line_sent' => $lineSent,
+            'message' => "【渇き検知】{$plant->name}の水分が{$moisturePercent}%に低下しました（{$result}）",
         ]);
     }
 
