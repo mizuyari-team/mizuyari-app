@@ -200,7 +200,7 @@
                             通知・操作ログ
                         </h2>
                         <span class="rounded-full border px-2.5 py-0.5 text-xs text-[color:var(--plant-muted)]">
-                            <span x-text="hasLineLinked ? 'LINE連携済み（送信処理は未接続）' : 'LINE未連携'"></span>
+                            <span x-text="hasLineLinked ? 'LINE連携済み' : 'LINE未連携'"></span>
                         </span>
                     </div>
 

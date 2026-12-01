@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Plant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class DemoControllerTest extends TestCase
@@ -82,10 +83,15 @@ class DemoControllerTest extends TestCase
 
     public function test_demo_notify_and_reset_work_properly(): void
     {
+        config(['services.line.token' => 'test-token']);
+        Http::fake([
+            'api.line.me/*' => Http::response([], 200),
+        ]);
+
         $user = User::factory()->create(['line_user_id' => 'U1234567890']);
         $this->actingAs($user)->get(route('demo.index'));
 
-        // 渇き検知通知エンドポイントの応答確認
+        // 渇き検知通知：LINE連携済みなので実際に送信される
         $notifyRes = $this->actingAs($user)->postJson(route('demo.notify'), [
             'demo_day' => 5.1,
             'moisture' => 28,
@@ -93,8 +99,16 @@ class DemoControllerTest extends TestCase
         $notifyRes->assertOk()
             ->assertJson([
                 'status' => 'ok',
-                'line_linked' => true, 'message' => '【渇き検知】デモ用ポトス（仮想植木鉢）の水分が28%に低下しました（LINE送信は未接続）',
+                'line_linked' => true,
+                'line_sent' => true,
+                'message' => '【渇き検知】デモ用ポトス（仮想植木鉢）の水分が28%に低下しました（LINE送信完了）',
             ]);
+
+        Http::assertSent(function ($request) {
+            return $request->url() === 'https://api.line.me/v2/bot/message/push'
+                && $request['to'] === 'U1234567890'
+                && str_contains($request['messages'][0]['text'], '水分が28%');
+        });
 
         // 水やり後にリセットを実行すると記録が0件に戻る
         $this->actingAs($user)->postJson(route('demo.water'), ['demo_day' => 6]);
@@ -110,5 +124,25 @@ class DemoControllerTest extends TestCase
 
         $demoPlant = Plant::where('user_id', $user->id)->where('is_demo', true)->firstOrFail();
         $this->assertSame(0, $demoPlant->wateringLogs()->count());
+    }
+
+    public function test_demo_notify_without_line_does_not_send(): void
+    {
+        Http::fake();
+
+        $user = User::factory()->create(['line_user_id' => null]);
+        $this->actingAs($user)->get(route('demo.index'));
+
+        $this->actingAs($user)->postJson(route('demo.notify'), [
+            'demo_day' => 5.1,
+            'moisture' => 28,
+        ])->assertOk()
+            ->assertJson([
+                'line_linked' => false,
+                'line_sent' => false,
+                'message' => '【渇き検知】デモ用ポトス（仮想植木鉢）の水分が28%に低下しました（LINE未連携のため画面のみ）',
+            ]);
+
+        Http::assertNothingSent();
     }
 }
