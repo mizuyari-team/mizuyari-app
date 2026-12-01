@@ -187,3 +187,9 @@ html[data-plant-theme="dark"] {
 .plant-app .fc .fc-event-time {
     color: #fffaf0;
 }
+
+.plant-app > header {
+    background-color: var(--plant-paper);
+    border-bottom: 1px solid var(--plant-line);
+    box-shadow: none;
+}

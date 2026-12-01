@@ -1,31 +1,26 @@
-<x-app-layout>
+<x-app-layout plant-theme>
     <x-slot name="header">
-        <h2 class="text-xl font-semibold text-gray-800">
+        <h2 class="text-xl font-semibold text-[color:var(--plant-ink)]">
             {{ $plant->name }} の水やり履歴
         </h2>
     </x-slot>
 
     <div class="py-6">
         <div class="mx-auto max-w-3xl space-y-4 px-4 sm:px-6 lg:px-8">
-            @if (session('success'))
-                <div class="rounded-md bg-green-50 p-4 text-sm text-green-700">
-                    {{ session('success') }}
-                </div>
-            @endif
-
             @forelse ($wateringLogs as $wateringLog)
-                <article class="rounded-lg bg-white p-4 shadow">
+                <article class="plant-paper rounded-xl border p-4 shadow-sm">
                     <div class="flex items-start justify-between gap-4">
                         <div>
-                            <p class="font-semibold text-gray-900">
+                            <p class="font-semibold text-[color:var(--plant-ink)]">
                                 {{ $wateringLog->watered_at->format('Y年m月d日 H:i') }}
                             </p>
-                            <p class="mt-1 text-lg text-sky-700">
+
+                            <p class="mt-1 text-lg font-semibold text-[color:var(--plant-action)]">
                                 {{ $wateringLog->amount_ml }} ml
                             </p>
 
                             @if ($wateringLog->memo)
-                                <p class="mt-2 whitespace-pre-wrap text-sm text-gray-600">
+                                <p class="mt-2 whitespace-pre-wrap text-sm text-[color:var(--plant-muted)]">
                                     {{ $wateringLog->memo }}
                                 </p>
                             @endif
@@ -33,7 +28,7 @@
 
                         <div class="flex shrink-0 items-center gap-3">
                             <a href="{{ route('plants.watering-logs.edit', [$plant, $wateringLog]) }}"
-                               class="text-sm text-indigo-600 hover:text-indigo-800">
+                               class="text-sm font-semibold text-[color:var(--plant-action)] hover:underline">
                                 編集
                             </a>
 
@@ -44,7 +39,7 @@
                                 @method('DELETE')
 
                                 <button type="submit"
-                                        class="text-sm text-red-600 hover:text-red-800">
+                                        class="text-sm font-semibold text-[color:var(--plant-danger)] hover:underline">
                                     削除
                                 </button>
                             </form>
@@ -52,14 +47,14 @@
                     </div>
                 </article>
             @empty
-                <div class="rounded-lg bg-white p-8 text-center shadow">
-                    <p class="text-gray-600">まだ水やり記録がありません。</p>
+                <div class="plant-paper rounded-xl border p-8 text-center">
+                    <p class="text-[color:var(--plant-muted)]">
+                        まだ水やり記録がありません。
+                    </p>
                 </div>
             @endforelse
 
-            <div>
-                {{ $wateringLogs->links() }}
-            </div>
+            {{ $wateringLogs->links() }}
         </div>
     </div>
 </x-app-layout>
