@@ -15,6 +15,12 @@ document.addEventListener('DOMContentLoaded', () => {
         locale: jaLocale,
         firstDay: 0,
         height: 'auto',
+
+        // 1日に表示する予定数を制限する
+        dayMaxEvents: 3,
+        moreLinkText: '件',
+        moreLinkClick: 'popover',
+
         events: calendarElement.dataset.eventsUrl,
         eventTimeFormat: {
             hour: '2-digit',
