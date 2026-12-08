@@ -28,13 +28,13 @@
                         3週間（21日間）の乾燥・通知検知・水やり予測のサイクルを約1分で再現します
                     </p>
                 </div>
-                <span class="plant-paper inline-flex items-center rounded-full border px-3 py-1.5 text-xs font-semibold">
+                <span class="plant-paper inline-flex items-center rounded-full border border-[color:var(--plant-line)] px-3 py-1.5 text-xs font-semibold">
                     対象：{{ $plant->name }}（デモ専用）
                 </span>
             </header>
 
             {{-- 植物タイププリセット & 季節・室内環境設定 --}}
-            <section aria-labelledby="demo-preset-heading" class="plant-paper grid gap-5 rounded-xl border p-5 sm:p-6">
+            <section aria-labelledby="demo-preset-heading" class="plant-paper grid gap-5 rounded-xl border border-[color:var(--plant-line)] p-5 sm:p-6">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
                         <h2 id="demo-preset-heading" class="text-base font-bold">
@@ -44,7 +44,11 @@
                             植物の種類や季節・室内環境を切り替えると、乾燥スピードと次回水やり予測日が自動補正されます
                         </p>
                     </div>
-                    <span x-show="isRunning" class="rounded-full bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-700">
+                    <span
+                        x-show="isRunning"
+                        class="rounded-full border border-[color:var(--plant-line)] px-3 py-1 text-xs font-semibold"
+                        style="background-color: var(--plant-soft); color: var(--plant-overdue-text, var(--plant-danger));"
+                    >
                         ※シミュレーション停止中に変更できます
                     </span>
                 </div>
@@ -58,28 +62,28 @@
                             :disabled="isRunning"
                             class="flex flex-col items-start rounded-xl border p-3.5 text-left transition disabled:opacity-60"
                             :style="selectedPresetKey === preset.key
-                                ? 'border-color: var(--plant-action, #274238); background-color: rgba(47, 111, 78, 0.08); box-shadow: 0 0 0 1px var(--plant-action, #274238);'
-                                : 'border-color: var(--plant-border, rgba(0,0,0,0.12));'"
+                                ? 'border-color: var(--plant-action); background-color: var(--plant-soft); box-shadow: 0 0 0 1px var(--plant-action);'
+                                : 'border-color: var(--plant-line);'"
                         >
                             <div class="flex w-full items-center justify-between gap-2">
                                 <span class="text-sm font-bold" x-text="preset.label"></span>
                                 <span
                                     x-show="selectedPresetKey === preset.key"
-                                    class="rounded-full px-2 py-0.5 text-[11px] font-bold text-white"
-                                    style="background-color: var(--plant-action, #274238);"
+                                    class="rounded-full px-2 py-0.5 text-[11px] font-bold"
+                                    style="background-color: var(--plant-action); color: var(--plant-action-ink);"
                                 >
                                     選択中
                                 </span>
                             </div>
                             <p class="mt-1 text-xs text-[color:var(--plant-muted)]" x-text="preset.description"></p>
                             <div class="mt-2.5 flex flex-wrap gap-1.5 text-[11px] font-medium">
-                                <span class="rounded-md border px-2 py-0.5">
+                                <span class="rounded-md border border-[color:var(--plant-line)] px-2 py-0.5">
                                     乾燥 <span x-text="preset.decay_rate_per_day"></span>%/日
                                 </span>
-                                <span class="rounded-md border px-2 py-0.5">
+                                <span class="rounded-md border border-[color:var(--plant-line)] px-2 py-0.5">
                                     1回 <span x-text="preset.recommended_water_ml"></span>ml
                                 </span>
-                                <span class="rounded-md border px-2 py-0.5">
+                                <span class="rounded-md border border-[color:var(--plant-line)] px-2 py-0.5">
                                     基準 <span x-text="preset.default_interval_days"></span>日間隔
                                 </span>
                             </div>
@@ -88,7 +92,7 @@
                 </div>
 
                 {{-- 季節・室内環境セレクタ & 補正理由バッジ --}}
-                <div class="grid grid-cols-1 gap-4 border-t border-[color:var(--plant-border,rgba(0,0,0,0.1))] pt-4 sm:grid-cols-2">
+                <div class="grid grid-cols-1 gap-4 border-t border-[color:var(--plant-line)] pt-4 sm:grid-cols-2">
                     <div>
                         <label for="demo-season-select" class="mb-1 block text-xs font-medium text-[color:var(--plant-muted)]">
                             季節設定（蒸発・乾燥スピード補正）
@@ -98,8 +102,8 @@
                             x-model="selectedSeason"
                             @change="onConditionChanged()"
                             :disabled="isRunning"
-                            class="w-full rounded-lg border px-3 py-2 text-sm"
-                            style="background-color: transparent;"
+                            class="w-full rounded-lg border border-[color:var(--plant-field-line)] px-3 py-2 text-sm"
+                            style="background-color: var(--plant-paper); color: var(--plant-ink);"
                         >
                             <option value="auto" x-text="`自動判定（現在：${seasonLabel(resolvedAutoSeason)}）`"></option>
                             <option value="summer">夏（気温が高く乾きやすい：-1日）</option>
@@ -117,8 +121,8 @@
                             x-model="selectedEnvironment"
                             @change="onConditionChanged()"
                             :disabled="isRunning"
-                            class="w-full rounded-lg border px-3 py-2 text-sm"
-                            style="background-color: transparent;"
+                            class="w-full rounded-lg border border-[color:var(--plant-field-line)] px-3 py-2 text-sm"
+                            style="background-color: var(--plant-paper); color: var(--plant-ink);"
                         >
                             <option value="standard">標準の室内（±0日）</option>
                             <option value="sunny_ac">日当たり良好・エアコン強め（-1日）</option>
@@ -133,7 +137,7 @@
                 x-cloak
                 aria-labelledby="demo-result-heading"
                 class="plant-paper grid gap-4 rounded-xl border-2 p-5 sm:p-6"
-                style="border-color: var(--plant-action, #274238);"
+                style="border-color: var(--plant-action);"
             >
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <h2 id="demo-result-heading" class="text-base font-bold sm:text-lg">
@@ -142,26 +146,26 @@
                     <span class="text-xs text-[color:var(--plant-muted)]" x-text="`※${currentPreset.label}の設定値（1回${recommendedWaterMl}ml / 基準${dailyBaseMl}ml・日）による計算例`"></span>
                 </div>
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
-                    <div class="plant-paper rounded-xl border p-4">
+                    <div class="plant-paper rounded-xl border border-[color:var(--plant-line)] p-4">
                         <p class="text-xs text-[color:var(--plant-muted)]">定時灌水の想定給水量（21日分）</p>
                         <p class="mt-1.5 text-2xl font-bold">
                             <span x-text="scheduledTotalMl.toLocaleString()"></span> <span class="text-xs font-normal">ml</span>
                         </p>
                         <p class="mt-1 text-xs text-[color:var(--plant-muted)]" x-text="`${dailyBaseMl}ml/日 × 21日`"></p>
                     </div>
-                    <div class="plant-paper rounded-xl border p-4">
+                    <div class="plant-paper rounded-xl border border-[color:var(--plant-line)] p-4">
                         <p class="text-xs text-[color:var(--plant-muted)]">デモでの実際の給水量（<span x-text="wateredCount"></span>回）</p>
                         <p class="mt-1.5 text-2xl font-bold">
                             <span x-text="totalWaterMl.toLocaleString()"></span> <span class="text-xs font-normal">ml</span>
                         </p>
                         <p class="mt-1 text-xs text-[color:var(--plant-muted)]" x-text="`${recommendedWaterMl}ml × ${wateredCount}回`"></p>
                     </div>
-                    <div class="plant-paper rounded-xl border p-4">
+                    <div class="plant-paper rounded-xl border border-[color:var(--plant-line)] p-4">
                         <p class="text-xs text-[color:var(--plant-muted)]">節水量（削減できた水）</p>
-                        <p class="mt-1.5 text-2xl font-bold text-[#2f6f4e]">
+                        <p class="mt-1.5 text-2xl font-bold text-[color:var(--plant-action)]">
                             <span x-text="savedWaterMl.toLocaleString()"></span> <span class="text-xs font-normal">ml</span>
                         </p>
-                        <p class="mt-1 text-xs font-semibold text-[#2f6f4e]">
+                        <p class="mt-1 text-xs font-semibold text-[color:var(--plant-action)]">
                             削減率 <span x-text="savingRate"></span>%
                         </p>
                     </div>
@@ -169,8 +173,8 @@
             </section>
 
             {{-- メインモニター：経過日数と水分ゲージ --}}
-            <section aria-label="シミュレーションモニター" class="plant-paper grid gap-6 rounded-xl border p-5 sm:p-6">
-                <div class="grid grid-cols-1 gap-4 border-b border-[color:var(--plant-border,rgba(0,0,0,0.1))] pb-5 sm:grid-cols-3">
+            <section aria-label="シミュレーションモニター" class="plant-paper grid gap-6 rounded-xl border border-[color:var(--plant-line)] p-5 sm:p-6">
+                <div class="grid grid-cols-1 gap-4 border-b border-[color:var(--plant-line)] pb-5 sm:grid-cols-3">
                     <div>
                         <span class="text-xs font-medium text-[color:var(--plant-muted)]">経過日数</span>
                         <div class="mt-1 flex items-baseline gap-2">
@@ -198,7 +202,7 @@
                     <div>
                         <span class="text-xs font-medium text-[color:var(--plant-muted)]">次回予測日（F-08＋環境補正）</span>
                         <div class="mt-1">
-                            <span class="text-2xl font-bold text-[#2f6f4e]">
+                            <span class="text-2xl font-bold text-[color:var(--plant-action)]">
                                 <span x-text="nextPredictedDay"></span>日目ごろ
                             </span>
                             <p class="mt-0.5 text-xs text-[color:var(--plant-muted)]" x-show="nextPredictedDate">
@@ -206,11 +210,14 @@
                             </p>
                             {{-- 予測理由バッジ一覧 --}}
                             <div class="mt-2 flex flex-wrap gap-1.5" aria-label="予測補正の理由">
-                                <span class="inline-flex items-center rounded-full border border-[#2f6f4e]/30 bg-[#2f6f4e]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#2f6f4e]">
+                                <span
+                                    class="inline-flex items-center rounded-full border border-[color:var(--plant-line)] px-2.5 py-0.5 text-[11px] font-semibold text-[color:var(--plant-action)]"
+                                    style="background-color: var(--plant-soft);"
+                                >
                                     <span x-text="currentPreset.label"></span>
                                 </span>
                                 <template x-for="(reason, idx) in adjustmentReasons" :key="idx">
-                                    <span class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium text-[color:var(--plant-muted)]">
+                                    <span class="inline-flex items-center rounded-full border border-[color:var(--plant-line)] px-2.5 py-0.5 text-[11px] font-medium text-[color:var(--plant-muted)]">
                                         <span x-text="reason"></span>
                                     </span>
                                 </template>
@@ -242,11 +249,11 @@
                     </div>
 
                     {{-- プログレスバー --}}
-                    <div class="relative h-9 w-full overflow-hidden rounded-full border border-[color:var(--plant-border,rgba(0,0,0,0.12))]" style="background-color: rgba(128, 128, 128, 0.16);">
+                    <div class="relative h-9 w-full overflow-hidden rounded-full border border-[color:var(--plant-line)]" style="background-color: var(--plant-soft);">
                         {{-- 30%閾値ライン --}}
                         <div
                             class="absolute bottom-0 top-0 z-10 w-0.5"
-                            style="left: 30%; background-color: #e11d48;"
+                            style="left: 30%; background-color: var(--plant-danger);"
                             title="通知ライン（30%）"
                         ></div>
                         <div
@@ -256,7 +263,7 @@
                     </div>
                     <div class="flex justify-between px-1 text-xs text-[color:var(--plant-muted)]">
                         <span>0%（カラカラ）</span>
-                        <span class="font-semibold" style="color: #e11d48;">30%（通知ライン）</span>
+                        <span class="font-semibold text-[color:var(--plant-danger)]">30%（通知ライン）</span>
                         <span>70%（うるおい）</span>
                         <span>100%</span>
                     </div>
@@ -279,8 +286,8 @@
                         @click="toggleStartPause()"
                         x-show="!isFinished"
                         :style="isRunning
-                            ? 'background-color: #f59e0b; color: #ffffff;'
-                            : 'background-color: var(--plant-action, #274238); color: #ffffff;'"
+                            ? 'background-color: #f59e0b; color: #18241d;'
+                            : 'background-color: var(--plant-action); color: var(--plant-action-ink);'"
                         class="inline-flex min-h-12 items-center justify-center rounded-xl px-6 py-3 text-base font-bold shadow-sm transition hover:opacity-90"
                     >
                         <span x-text="isRunning ? '一時停止' : (currentDemoDay > 0 ? '再開する' : 'デモ開始')"></span>
@@ -290,7 +297,7 @@
                         type="button"
                         @click="resetSimulation()"
                         :disabled="isSubmitting"
-                        class="plant-secondary inline-flex min-h-12 items-center justify-center rounded-xl border px-5 py-3 text-sm font-semibold transition"
+                        class="plant-secondary inline-flex min-h-12 items-center justify-center rounded-xl border border-[color:var(--plant-line)] px-5 py-3 text-sm font-semibold transition"
                     >
                         リセット（0日目へ）
                     </button>
@@ -300,12 +307,12 @@
             {{-- 通知ログ & 速度設定 --}}
             <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
                 {{-- 通知ログ --}}
-                <section aria-labelledby="demo-log-heading" class="plant-paper rounded-xl border p-5 sm:p-6">
+                <section aria-labelledby="demo-log-heading" class="plant-paper rounded-xl border border-[color:var(--plant-line)] p-5 sm:p-6">
                     <div class="mb-3 flex items-center justify-between gap-2">
                         <h2 id="demo-log-heading" class="text-base font-bold">
                             通知・操作ログ
                         </h2>
-                        <span class="rounded-full border px-2.5 py-0.5 text-xs text-[color:var(--plant-muted)]">
+                        <span class="rounded-full border border-[color:var(--plant-line)] px-2.5 py-0.5 text-xs text-[color:var(--plant-muted)]">
                             <span x-text="hasLineLinked ? 'LINE連携済み' : 'LINE未連携'"></span>
                         </span>
                     </div>
@@ -320,8 +327,8 @@
                             <div
                                 class="flex items-start justify-between gap-2 rounded-lg border p-3 text-xs"
                                 :style="log.type === 'notify'
-                                    ? 'border-color: rgba(225, 29, 72, 0.35); background-color: rgba(225, 29, 72, 0.08);'
-                                    : 'border-color: rgba(2, 132, 199, 0.35); background-color: rgba(2, 132, 199, 0.08);'"
+                                    ? 'border-color: var(--plant-danger); background-color: var(--plant-soft);'
+                                    : 'border-color: var(--plant-action); background-color: var(--plant-soft);'"
                             >
                                 <span class="font-medium" x-text="log.message"></span>
                                 <span class="shrink-0 text-[color:var(--plant-muted)]" x-text="log.time"></span>
@@ -331,7 +338,7 @@
                 </section>
 
                 {{-- 発表調整用の設定パネル --}}
-                <section aria-labelledby="demo-setting-heading" class="plant-paper grid gap-4 rounded-xl border p-5 sm:p-6">
+                <section aria-labelledby="demo-setting-heading" class="plant-paper grid gap-4 rounded-xl border border-[color:var(--plant-line)] p-5 sm:p-6">
                     <div>
                         <h2 id="demo-setting-heading" class="text-base font-bold">
                             シミュレーション速度・乾燥設定
@@ -353,8 +360,8 @@
                                 max="300"
                                 x-model.number="totalDurationSeconds"
                                 :disabled="isRunning"
-                                class="w-full rounded-lg border px-3 py-2 text-sm"
-                                style="background-color: transparent;"
+                                class="w-full rounded-lg border border-[color:var(--plant-field-line)] px-3 py-2 text-sm"
+                                style="background-color: var(--plant-paper); color: var(--plant-ink);"
                             >
                         </div>
                         <div>
@@ -368,13 +375,13 @@
                                 max="50"
                                 x-model.number="decayRatePerDay"
                                 :disabled="isRunning"
-                                class="w-full rounded-lg border px-3 py-2 text-sm"
-                                style="background-color: transparent;"
+                                class="w-full rounded-lg border border-[color:var(--plant-field-line)] px-3 py-2 text-sm"
+                                style="background-color: var(--plant-paper); color: var(--plant-ink);"
                             >
                         </div>
                     </div>
 
-                    <div class="rounded-lg border p-3 text-xs text-[color:var(--plant-muted)]">
+                    <div class="rounded-lg border border-[color:var(--plant-line)] p-3 text-xs text-[color:var(--plant-muted)]">
                         計算式：水分(%) = max(0, 100 − <span x-text="decayRatePerDay"></span> × 最後の水やりからの経過日数)
                     </div>
                 </section>
@@ -518,19 +525,19 @@
                 },
 
                 get barHexColor() {
-                    if (this.moisture >= 70) return '#10b981';
-                    if (this.moisture >= 30) return '#f59e0b';
-                    return '#f43f5e';
+                    if (this.moisture >= 70) return 'var(--plant-calendar-record, #16a34a)';
+                    if (this.moisture >= 30) return 'var(--plant-calendar-prediction, #f59e0b)';
+                    return 'var(--plant-danger)';
                 },
 
                 get statusBadgeStyle() {
                     if (this.moisture >= 70) {
-                        return 'background-color: rgba(16, 185, 129, 0.16); color: #059669;';
+                        return 'background-color: var(--plant-soft); color: var(--plant-action); border: 1px solid var(--plant-line);';
                     }
                     if (this.moisture >= 30) {
-                        return 'background-color: rgba(245, 158, 11, 0.18); color: #d97706;';
+                        return 'background-color: var(--plant-soft); color: var(--plant-overdue-text, var(--plant-danger)); border: 1px solid var(--plant-line);';
                     }
-                    return 'background-color: rgba(244, 63, 94, 0.16); color: #e11d48;';
+                    return 'background-color: var(--plant-soft); color: var(--plant-danger); border: 1px solid var(--plant-danger);';
                 },
 
                 get scheduledTotalMl() {
@@ -603,7 +610,7 @@
                             body: JSON.stringify({
                                 demo_day: Number(daySnapshot),
                                 moisture: moistureSnapshot,
-                                plant_label: this.currentPreset.label,
+                                preset: this.selectedPresetKey,
                             }),
                         });
                         const data = await res.json();

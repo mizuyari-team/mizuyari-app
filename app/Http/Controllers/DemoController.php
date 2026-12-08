@@ -161,7 +161,7 @@ class DemoController extends Controller
         $validated = $request->validate([
             'demo_day' => ['required', 'numeric', 'min:0', 'max:21'],
             'moisture' => ['required', 'numeric', 'min:0', 'max:100'],
-            'plant_label' => ['nullable', 'string', 'max:50'],
+            'preset' => ['nullable', 'string', Rule::in(array_keys(PredictionService::PLANT_PRESETS))],
         ]);
 
         $user = $request->user();
@@ -170,7 +170,9 @@ class DemoController extends Controller
         $sentAt = now('Asia/Tokyo')->format('H:i:s');
         $lineLinked = ! empty($user->line_user_id);
         $moisturePercent = (int) floor((float) $validated['moisture']);
-        $targetName = $validated['plant_label'] ?? $plant->name;
+        $targetName = isset($validated['preset'])
+            ? $this->predictionService->getPreset($validated['preset'])['label']
+            : $plant->name;
 
         $text = "【水やり記録デモ】{$targetName}の水分が{$moisturePercent}%に下がりました。水やりしてください。";
         $lineSent = $lineLinked && $line->push($user->line_user_id, $text);

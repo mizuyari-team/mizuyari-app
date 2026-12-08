@@ -187,4 +187,33 @@ class DemoControllerTest extends TestCase
                 ],
             ]);
     }
+
+    public function test_demo_notify_uses_server_preset_label_and_rejects_arbitrary_preset(): void
+    {
+        config(['services.line.token' => 'test-token']);
+        Http::fake([
+            'api.line.me/*' => Http::response([], 200),
+        ]);
+
+        $user = User::factory()->create(['line_user_id' => 'U1234567890']);
+        $this->actingAs($user)->get(route('demo.index'));
+
+        // 有効な preset キーを送るとサーバー側の getPreset()['label'] が使われる
+        $this->actingAs($user)->postJson(route('demo.notify'), [
+            'demo_day' => 8.0,
+            'moisture' => 25,
+            'preset' => 'succulent',
+        ])->assertOk()
+            ->assertJson([
+                'line_sent' => true,
+                'message' => '【渇き検知】多肉・サボテンの水分が25%に低下しました（LINE送信完了）',
+            ]);
+
+        // 自由入力の文字列はバリデーションエラー（422）で弾かれる
+        $this->actingAs($user)->postJson(route('demo.notify'), [
+            'demo_day' => 8.0,
+            'moisture' => 25,
+            'preset' => '任意の悪意あるテキスト',
+        ])->assertStatus(422);
+    }
 }

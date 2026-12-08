@@ -34,7 +34,7 @@
     @endif
 
     @unless ($plant)
-        <div class="rounded-lg border border-[color:var(--plant-border,rgba(0,0,0,0.12))] p-3">
+        <div class="rounded-lg border border-[color:var(--plant-line)] p-3">
             <p class="text-xs font-semibold text-[color:var(--plant-muted)]">
                 植物タイププリセットからかんたん入力（任意）
             </p>
@@ -44,8 +44,8 @@
                         type="button"
                         @click="applyPreset('{{ $key }}')"
                         :style="selectedPreset === '{{ $key }}'
-                            ? 'border-color: var(--plant-action, #274238); background-color: rgba(47, 111, 78, 0.1); font-weight: 700;'
-                            : ''"
+                            ? 'border-color: var(--plant-action); background-color: var(--plant-soft); font-weight: 700;'
+                            : 'border-color: var(--plant-line);'"
                         class="plant-secondary rounded-lg border px-2.5 py-1.5 text-xs transition"
                     >
                         {{ $preset['label'] }}（{{ $preset['daily_base_ml'] }}mL/日）
