@@ -62,3 +62,15 @@ The Laravel framework is open-sourced software licensed under the [MIT license](
 - 見出し行：`name,species,location,pot_size,daily_base_ml,default_interval_days`
 - 1行でも不正なら、全件取り消し（行番号付きでエラー表示）
 - 同じ名前の植物は登録できない（水やり記録のCSVで、植物名から記録先を特定するため）。同じ種類を複数育てる場合は、「バジル①」「バジル②」のように区別できる名前を付ける
+
+## バックアップと復元
+
+- 取得：`mkdir -p backups` のあと、`sail exec mysql sh -c 'mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"' > backups/backup-日時.sql`
+- 復元：`sail exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"' < backups/backup-日時.sql`（現在のデータを上書きするので、先に新しいバックアップを取る）
+- 写真はDBではなく `storage/app` 以下にあるため、別に固める：`tar czf backups/photos-日時.tar.gz -C storage/app private`
+- `backups/` は `.gitignore` 済み。個人情報やパスワードのハッシュを含むため、GitHubに上げない
+- サンプルデータの状態に戻すだけなら、`sail artisan migrate:fresh --seed` で足りる
+
+## 写真の表示
+
+写真は非公開で保存し、画面からは認可つきのURLで配信する。環境構築のあとに `sail artisan storage:link` を実行しておく（旧データの写真が `public` ディスクにある場合の表示に必要）。
