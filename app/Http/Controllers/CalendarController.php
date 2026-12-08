@@ -59,6 +59,7 @@ class CalendarController extends Controller
                     'start' => $predictedDate->toDateString(),
                     'allDay' => true,
                     'color' => '#f59e0b',
+                    'textColor' => '#fffaf0',
                     'url' => route('plants.watering-logs.index', $plant),
                 ];
             }
