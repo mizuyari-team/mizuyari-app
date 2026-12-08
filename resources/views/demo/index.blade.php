@@ -6,8 +6,11 @@
             resetUrl: '{{ route('demo.reset') }}',
             notifyUrl: '{{ route('demo.notify') }}',
             csrfToken: '{{ csrf_token() }}',
-            dailyBaseMl: {{ (int) $plant->daily_base_ml }},
-            defaultIntervalDays: {{ (int) $plant->default_interval_days }},
+            presets: @js($presets),
+            initialPresetKey: @js($initialPresetKey),
+            initialSeason: @js($initialSeason),
+            initialEnvironment: @js($initialEnvironment),
+            resolvedAutoSeason: @js($resolvedAutoSeason),
             initialLogCount: {{ $initialLogCount }},
             initialTotalWaterMl: {{ $initialTotalWaterMl }},
             initialNextPredictedDay: {{ $initialNextPredictedDay }},
@@ -30,6 +33,100 @@
                 </span>
             </header>
 
+            {{-- 植物タイププリセット & 季節・室内環境設定 --}}
+            <section aria-labelledby="demo-preset-heading" class="plant-paper grid gap-5 rounded-xl border p-5 sm:p-6">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 id="demo-preset-heading" class="text-base font-bold">
+                            植物タイプ・育成環境プリセット
+                        </h2>
+                        <p class="mt-0.5 text-xs text-[color:var(--plant-muted)]">
+                            植物の種類や季節・室内環境を切り替えると、乾燥スピードと次回水やり予測日が自動補正されます
+                        </p>
+                    </div>
+                    <span x-show="isRunning" class="rounded-full bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-700">
+                        ※シミュレーション停止中に変更できます
+                    </span>
+                </div>
+
+                {{-- 植物プリセット3択カード --}}
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <template x-for="preset in Object.values(presets)" :key="preset.key">
+                        <button
+                            type="button"
+                            @click="selectPreset(preset.key)"
+                            :disabled="isRunning"
+                            class="flex flex-col items-start rounded-xl border p-3.5 text-left transition disabled:opacity-60"
+                            :style="selectedPresetKey === preset.key
+                                ? 'border-color: var(--plant-action, #274238); background-color: rgba(47, 111, 78, 0.08); box-shadow: 0 0 0 1px var(--plant-action, #274238);'
+                                : 'border-color: var(--plant-border, rgba(0,0,0,0.12));'"
+                        >
+                            <div class="flex w-full items-center justify-between gap-2">
+                                <span class="text-sm font-bold" x-text="preset.label"></span>
+                                <span
+                                    x-show="selectedPresetKey === preset.key"
+                                    class="rounded-full px-2 py-0.5 text-[11px] font-bold text-white"
+                                    style="background-color: var(--plant-action, #274238);"
+                                >
+                                    選択中
+                                </span>
+                            </div>
+                            <p class="mt-1 text-xs text-[color:var(--plant-muted)]" x-text="preset.description"></p>
+                            <div class="mt-2.5 flex flex-wrap gap-1.5 text-[11px] font-medium">
+                                <span class="rounded-md border px-2 py-0.5">
+                                    乾燥 <span x-text="preset.decay_rate_per_day"></span>%/日
+                                </span>
+                                <span class="rounded-md border px-2 py-0.5">
+                                    1回 <span x-text="preset.recommended_water_ml"></span>ml
+                                </span>
+                                <span class="rounded-md border px-2 py-0.5">
+                                    基準 <span x-text="preset.default_interval_days"></span>日間隔
+                                </span>
+                            </div>
+                        </button>
+                    </template>
+                </div>
+
+                {{-- 季節・室内環境セレクタ & 補正理由バッジ --}}
+                <div class="grid grid-cols-1 gap-4 border-t border-[color:var(--plant-border,rgba(0,0,0,0.1))] pt-4 sm:grid-cols-2">
+                    <div>
+                        <label for="demo-season-select" class="mb-1 block text-xs font-medium text-[color:var(--plant-muted)]">
+                            季節設定（蒸発・乾燥スピード補正）
+                        </label>
+                        <select
+                            id="demo-season-select"
+                            x-model="selectedSeason"
+                            @change="onConditionChanged()"
+                            :disabled="isRunning"
+                            class="w-full rounded-lg border px-3 py-2 text-sm"
+                            style="background-color: transparent;"
+                        >
+                            <option value="auto" x-text="`自動判定（現在：${seasonLabel(resolvedAutoSeason)}）`"></option>
+                            <option value="summer">夏（気温が高く乾きやすい：-1日）</option>
+                            <option value="spring_autumn">春・秋（標準気候：±0日）</option>
+                            <option value="winter">冬（蒸発が緩やか：+2日）</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="demo-environment-select" class="mb-1 block text-xs font-medium text-[color:var(--plant-muted)]">
+                            室内環境（日照・空調補正）
+                        </label>
+                        <select
+                            id="demo-environment-select"
+                            x-model="selectedEnvironment"
+                            @change="onConditionChanged()"
+                            :disabled="isRunning"
+                            class="w-full rounded-lg border px-3 py-2 text-sm"
+                            style="background-color: transparent;"
+                        >
+                            <option value="standard">標準の室内（±0日）</option>
+                            <option value="sunny_ac">日当たり良好・エアコン強め（-1日）</option>
+                        </select>
+                    </div>
+                </div>
+            </section>
+
             {{-- 21日目終了時の節水比較バナー --}}
             <section
                 x-show="isFinished"
@@ -42,9 +139,7 @@
                     <h2 id="demo-result-heading" class="text-base font-bold sm:text-lg">
                         21日間のシミュレーション完了（定時灌水との比較）
                     </h2>
-                    <span class="text-xs text-[color:var(--plant-muted)]">
-                        ※仮想植木鉢の設定値（1回250ml / 基準100ml・日）による計算例
-                    </span>
+                    <span class="text-xs text-[color:var(--plant-muted)]" x-text="`※${currentPreset.label}の設定値（1回${recommendedWaterMl}ml / 基準${dailyBaseMl}ml・日）による計算例`"></span>
                 </div>
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
                     <div class="plant-paper rounded-xl border p-4">
@@ -59,7 +154,7 @@
                         <p class="mt-1.5 text-2xl font-bold">
                             <span x-text="totalWaterMl.toLocaleString()"></span> <span class="text-xs font-normal">ml</span>
                         </p>
-                        <p class="mt-1 text-xs text-[color:var(--plant-muted)]" x-text="`250ml × ${wateredCount}回`"></p>
+                        <p class="mt-1 text-xs text-[color:var(--plant-muted)]" x-text="`${recommendedWaterMl}ml × ${wateredCount}回`"></p>
                     </div>
                     <div class="plant-paper rounded-xl border p-4">
                         <p class="text-xs text-[color:var(--plant-muted)]">節水量（削減できた水）</p>
@@ -101,7 +196,7 @@
                     </div>
 
                     <div>
-                        <span class="text-xs font-medium text-[color:var(--plant-muted)]">次回予測日（F-08計算）</span>
+                        <span class="text-xs font-medium text-[color:var(--plant-muted)]">次回予測日（F-08＋環境補正）</span>
                         <div class="mt-1">
                             <span class="text-2xl font-bold text-[#2f6f4e]">
                                 <span x-text="nextPredictedDay"></span>日目ごろ
@@ -109,6 +204,17 @@
                             <p class="mt-0.5 text-xs text-[color:var(--plant-muted)]" x-show="nextPredictedDate">
                                 基準日換算：<span x-text="nextPredictedDate"></span>
                             </p>
+                            {{-- 予測理由バッジ一覧 --}}
+                            <div class="mt-2 flex flex-wrap gap-1.5" aria-label="予測補正の理由">
+                                <span class="inline-flex items-center rounded-full border border-[#2f6f4e]/30 bg-[#2f6f4e]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#2f6f4e]">
+                                    <span x-text="currentPreset.label"></span>
+                                </span>
+                                <template x-for="(reason, idx) in adjustmentReasons" :key="idx">
+                                    <span class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium text-[color:var(--plant-muted)]">
+                                        <span x-text="reason"></span>
+                                    </span>
+                                </template>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -130,7 +236,7 @@
                             </div>
                         </div>
                         <div class="text-right text-xs text-[color:var(--plant-muted)]">
-                            <p>通知閾値：30%未満で渇き検知</p>
+                            <p>通知閾値：30%未満で渇き検知（乾燥 <span class="font-semibold" x-text="decayRatePerDay"></span>%/日）</p>
                             <p class="mt-0.5">水やり回数：<span class="font-semibold" x-text="wateredCount"></span>回（計 <span x-text="totalWaterMl"></span>ml）</p>
                         </div>
                     </div>
@@ -165,7 +271,7 @@
                         style="background-color: #0284c7; color: #ffffff;"
                         class="inline-flex min-h-12 flex-1 min-w-[220px] items-center justify-center gap-2 rounded-xl px-5 py-3 text-base font-bold shadow-sm transition hover:opacity-90 disabled:opacity-50"
                     >
-                        <span>水やりした（250ml・水分100%へ回復）</span>
+                        <span x-text="`水やりした（${recommendedWaterMl}ml・水分100%へ回復）`"></span>
                     </button>
 
                     <button
@@ -231,7 +337,7 @@
                             シミュレーション速度・乾燥設定
                         </h2>
                         <p class="mt-1 text-xs text-[color:var(--plant-muted)]">
-                            発表の持ち時間に合わせて1分の長さや乾燥スピードを調整できます（初期値は仕様書通り21日＝60秒、減少率14%/日）。
+                            発表の持ち時間に合わせて1分の長さや乾燥スピードを手動微調整できます（プリセット選択時は自動で切り替わります）。
                         </p>
                     </div>
 
@@ -278,19 +384,30 @@
 
     <script>
         function demoSimulation(config) {
+            const presets = config.presets;
+            const initialPreset = presets[config.initialPresetKey] || presets.foliage;
+
             return {
                 waterUrl: config.waterUrl,
                 resetUrl: config.resetUrl,
                 notifyUrl: config.notifyUrl,
                 csrfToken: config.csrfToken,
-                dailyBaseMl: config.dailyBaseMl,
-                defaultIntervalDays: config.defaultIntervalDays,
+                presets: presets,
                 hasLineLinked: config.hasLineLinked,
 
-                // 設定値（21日を60秒で進行、1日あたり14%減少）
+                // プリセット・環境設定
+                selectedPresetKey: initialPreset.key,
+                selectedSeason: config.initialSeason || 'auto',
+                selectedEnvironment: config.initialEnvironment || 'standard',
+                resolvedAutoSeason: config.resolvedAutoSeason || 'winter',
+                dailyBaseMl: initialPreset.daily_base_ml,
+                recommendedWaterMl: initialPreset.recommended_water_ml,
+                defaultIntervalDays: initialPreset.default_interval_days,
+
+                // 設定値（21日を60秒で進行）
                 totalDemoDays: 21,
                 totalDurationSeconds: 60,
-                decayRatePerDay: 14,
+                decayRatePerDay: initialPreset.decay_rate_per_day,
 
                 // 状態変数
                 isRunning: false,
@@ -307,6 +424,76 @@
                 nextPredictedDay: config.initialNextPredictedDay,
                 nextPredictedDate: config.initialNextPredictedDate,
                 logs: [],
+
+                get currentPreset() {
+                    return this.presets[this.selectedPresetKey] || this.presets.foliage;
+                },
+
+                get effectiveSeason() {
+                    return this.selectedSeason === 'auto' ? this.resolvedAutoSeason : this.selectedSeason;
+                },
+
+                get adjustmentDays() {
+                    let days = 0;
+                    if (this.effectiveSeason === 'summer') days -= 1;
+                    if (this.effectiveSeason === 'winter') days += 2;
+                    if (this.selectedEnvironment === 'sunny_ac') days -= 1;
+                    return days;
+                },
+
+                get adjustmentReasons() {
+                    const reasons = [];
+                    if (this.effectiveSeason === 'summer') {
+                        reasons.push('夏場のため -1日補正');
+                    } else if (this.effectiveSeason === 'winter') {
+                        reasons.push('冬場のため +2日補正');
+                    } else {
+                        reasons.push('春・秋（標準気候）±0日');
+                    }
+
+                    if (this.selectedEnvironment === 'sunny_ac') {
+                        reasons.push('日当たり・エアコン強めのため -1日補正');
+                    }
+                    return reasons;
+                },
+
+                seasonLabel(seasonKey) {
+                    const map = {
+                        summer: '夏',
+                        spring_autumn: '春・秋',
+                        winter: '冬',
+                    };
+                    return map[seasonKey] || '標準';
+                },
+
+                selectPreset(presetKey) {
+                    if (this.isRunning || !this.presets[presetKey]) return;
+                    const preset = this.presets[presetKey];
+                    this.selectedPresetKey = preset.key;
+                    this.decayRatePerDay = preset.decay_rate_per_day;
+                    this.dailyBaseMl = preset.daily_base_ml;
+                    this.recommendedWaterMl = preset.recommended_water_ml;
+                    this.defaultIntervalDays = preset.default_interval_days;
+                    this.recalculatePreviewPrediction();
+                },
+
+                onConditionChanged() {
+                    if (this.isRunning) return;
+                    this.recalculatePreviewPrediction();
+                },
+
+                recalculatePreviewPrediction() {
+                    const baseInterval = Math.max(1, this.defaultIntervalDays + this.adjustmentDays);
+                    const predictedDay = Math.round((this.lastWateredDemoDay + baseInterval) * 10) / 10;
+                    this.nextPredictedDay = predictedDay;
+
+                    const targetDate = new Date();
+                    targetDate.setDate(targetDate.getDate() + Math.round(predictedDay));
+                    const yyyy = targetDate.getFullYear();
+                    const mm = String(targetDate.getMonth() + 1).padStart(2, '0');
+                    const dd = String(targetDate.getDate()).padStart(2, '0');
+                    this.nextPredictedDate = `${yyyy}/${mm}/${dd}`;
+                },
 
                 get daysPerSecond() {
                     const duration = Math.max(1, Number(this.totalDurationSeconds) || 60);
@@ -416,6 +603,7 @@
                             body: JSON.stringify({
                                 demo_day: Number(daySnapshot),
                                 moisture: moistureSnapshot,
+                                plant_label: this.currentPreset.label,
                             }),
                         });
                         const data = await res.json();
@@ -438,6 +626,7 @@
                     this.isSubmitting = true;
 
                     const daySnapshot = Number(this.currentDemoDay.toFixed(1));
+                    const waterAmount = this.recommendedWaterMl;
                     // 水分100%と通知フラグを即時リセット（F-15）
                     this.lastWateredDemoDay = this.currentDemoDay;
                     this.notifiedInCurrentCycle = false;
@@ -452,7 +641,10 @@
                             },
                             body: JSON.stringify({
                                 demo_day: daySnapshot,
-                                amount_ml: 250,
+                                amount_ml: waterAmount,
+                                preset: this.selectedPresetKey,
+                                season: this.selectedSeason,
+                                environment: this.selectedEnvironment,
                             }),
                         });
                         const data = await res.json();
@@ -463,7 +655,7 @@
                             this.nextPredictedDate = data.next_predicted_date;
                             this.logs.unshift({
                                 type: 'water',
-                                message: `${daySnapshot}日目：水やり記録（250ml）保存 → 次回予測 ${data.next_predicted_day}日目ごろ`,
+                                message: `${daySnapshot}日目：水やり記録（${waterAmount}ml）保存 → 次回予測 ${data.next_predicted_day}日目ごろ`,
                                 time: data.recorded_at || new Date().toTimeString().slice(0, 8),
                             });
                         }
@@ -485,6 +677,11 @@
                                 'Accept': 'application/json',
                                 'X-CSRF-TOKEN': this.csrfToken,
                             },
+                            body: JSON.stringify({
+                                preset: this.selectedPresetKey,
+                                season: this.selectedSeason,
+                                environment: this.selectedEnvironment,
+                            }),
                         });
                         const data = await res.json();
                         this.currentDemoDay = 0;
@@ -493,7 +690,7 @@
                         this.isFinished = false;
                         this.wateredCount = data.watered_count ?? 0;
                         this.totalWaterMl = data.total_water_ml ?? 0;
-                        this.nextPredictedDay = data.next_predicted_day ?? this.defaultIntervalDays;
+                        this.nextPredictedDay = data.next_predicted_day ?? Math.max(1, this.defaultIntervalDays + this.adjustmentDays);
                         this.nextPredictedDate = data.next_predicted_date ?? null;
                         this.logs = [];
                     } finally {

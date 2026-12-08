@@ -145,4 +145,46 @@ class DemoControllerTest extends TestCase
 
         Http::assertNothingSent();
     }
+
+    public function test_demo_water_and_reset_apply_plant_preset_and_environment_adjustment(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user)->get(route('demo.index'));
+
+        // 多肉・サボテン（既定12日）＋ 冬場（+2日）＝ 14日後に予測（2日目水やり → 16日目）
+        $waterRes = $this->actingAs($user)->postJson(route('demo.water'), [
+            'demo_day' => 2,
+            'preset' => 'succulent',
+            'season' => 'winter',
+            'environment' => 'standard',
+        ]);
+
+        $waterRes->assertOk()
+            ->assertJson([
+                'status' => 'ok',
+                'watered_count' => 1,
+                'total_water_ml' => 150,
+                'next_predicted_day' => 16,
+                'adjustment_days' => 2,
+                'reasons' => ['冬場のため +2日補正'],
+            ]);
+
+        // ハーブ・草花（既定3日）＋ 夏場（-1日）＋ 日当たり・エアコン（-1日）＝ 1日後（下限1日）
+        $resetRes = $this->actingAs($user)->postJson(route('demo.reset'), [
+            'preset' => 'herb',
+            'season' => 'summer',
+            'environment' => 'sunny_ac',
+        ]);
+
+        $resetRes->assertOk()
+            ->assertJson([
+                'status' => 'ok',
+                'next_predicted_day' => 1,
+                'adjustment_days' => -2,
+                'reasons' => [
+                    '夏場のため -1日補正',
+                    '日当たり・エアコン強めのため -1日補正',
+                ],
+            ]);
+    }
 }

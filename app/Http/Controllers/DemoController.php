@@ -8,6 +8,7 @@ use App\Services\PredictionService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class DemoController extends Controller
@@ -24,19 +25,31 @@ class DemoController extends Controller
         $user = $request->user();
         $plant = $this->getOrCreateDemoPlant($user->id);
 
+        $defaultPreset = $this->predictionService->getPreset('foliage');
+        $autoAdjustment = $this->predictionService->calculateEnvironmentAdjustment('auto', 'standard');
+        $initialSeason = 'spring_autumn';
+        $adjustment = $this->predictionService->calculateEnvironmentAdjustment($initialSeason, 'standard');
+
         $logs = $plant->wateringLogs()->orderBy('watered_at')->get();
         $baseDate = Carbon::today();
         $nextPredictedDate = $this->predictionService->predictNextWateringDate(
             $logs->pluck('watered_at'),
-            $plant->default_interval_days
+            $defaultPreset['default_interval_days'],
+            $adjustment['adjustment_days']
         );
 
+        $initialInterval = max(1, $defaultPreset['default_interval_days'] + $adjustment['adjustment_days']);
         $nextPredictedDay = $nextPredictedDate
             ? (int) $baseDate->diffInDays($nextPredictedDate->copy()->startOfDay(), false)
-            : $plant->default_interval_days;
+            : $initialInterval;
 
         return view('demo.index', [
             'plant' => $plant,
+            'presets' => PredictionService::PLANT_PRESETS,
+            'initialPresetKey' => 'foliage',
+            'initialSeason' => $initialSeason,
+            'initialEnvironment' => 'standard',
+            'resolvedAutoSeason' => $autoAdjustment['resolved_season'],
             'hasLineLinked' => ! empty($user->line_user_id),
             'initialLogCount' => $logs->count(),
             'initialTotalWaterMl' => (int) $logs->sum('amount_ml'),
@@ -54,13 +67,22 @@ class DemoController extends Controller
         $validated = $request->validate([
             'demo_day' => ['required', 'numeric', 'min:0', 'max:21'],
             'amount_ml' => ['nullable', 'integer', 'min:1', 'max:5000'],
+            'preset' => ['nullable', 'string', Rule::in(array_keys(PredictionService::PLANT_PRESETS))],
+            'season' => ['nullable', 'string', Rule::in(['auto', 'summer', 'spring_autumn', 'winter'])],
+            'environment' => ['nullable', 'string', Rule::in(['standard', 'sunny_ac'])],
         ]);
 
         $user = $request->user();
         $plant = $this->getOrCreateDemoPlant($user->id);
 
+        $preset = $this->predictionService->getPreset($validated['preset'] ?? 'foliage');
+        $adjustment = $this->predictionService->calculateEnvironmentAdjustment(
+            $validated['season'] ?? 'spring_autumn',
+            $validated['environment'] ?? 'standard'
+        );
+
         $demoDay = (float) $validated['demo_day'];
-        $amountMl = (int) ($validated['amount_ml'] ?? 250);
+        $amountMl = (int) ($validated['amount_ml'] ?? $preset['recommended_water_ml']);
 
         $baseDate = Carbon::today();
         $wateredAt = $baseDate->copy()->addMinutes((int) round($demoDay * 24 * 60));
@@ -68,18 +90,20 @@ class DemoController extends Controller
         $plant->wateringLogs()->create([
             'watered_at' => $wateredAt,
             'amount_ml' => $amountMl,
-            'memo' => sprintf('デモ水やり（%.1f日目）', $demoDay),
+            'memo' => sprintf('デモ水やり（%.1f日目 / %s）', $demoDay, $preset['label']),
         ]);
 
         $logs = $plant->wateringLogs()->orderBy('watered_at')->get();
         $nextPredictedDate = $this->predictionService->predictNextWateringDate(
             $logs->pluck('watered_at'),
-            $plant->default_interval_days
+            $preset['default_interval_days'],
+            $adjustment['adjustment_days']
         );
 
+        $fallbackInterval = max(1, $preset['default_interval_days'] + $adjustment['adjustment_days']);
         $nextPredictedDay = $nextPredictedDate
             ? round($baseDate->floatDiffInDays($nextPredictedDate, false), 1)
-            : $plant->default_interval_days;
+            : $fallbackInterval;
 
         return response()->json([
             'status' => 'ok',
@@ -87,6 +111,8 @@ class DemoController extends Controller
             'total_water_ml' => (int) $logs->sum('amount_ml'),
             'next_predicted_day' => $nextPredictedDay,
             'next_predicted_date' => $nextPredictedDate?->format('Y/m/d'),
+            'adjustment_days' => $adjustment['adjustment_days'],
+            'reasons' => $adjustment['reasons'],
             'recorded_at' => now('Asia/Tokyo')->format('H:i:s'),
         ]);
     }
@@ -96,17 +122,33 @@ class DemoController extends Controller
      */
     public function reset(Request $request): JsonResponse
     {
+        $validated = $request->validate([
+            'preset' => ['nullable', 'string', Rule::in(array_keys(PredictionService::PLANT_PRESETS))],
+            'season' => ['nullable', 'string', Rule::in(['auto', 'summer', 'spring_autumn', 'winter'])],
+            'environment' => ['nullable', 'string', Rule::in(['standard', 'sunny_ac'])],
+        ]);
+
         $user = $request->user();
         $plant = $this->getOrCreateDemoPlant($user->id);
 
+        $preset = $this->predictionService->getPreset($validated['preset'] ?? 'foliage');
+        $adjustment = $this->predictionService->calculateEnvironmentAdjustment(
+            $validated['season'] ?? 'spring_autumn',
+            $validated['environment'] ?? 'standard'
+        );
+
         $plant->wateringLogs()->delete();
+
+        $initialInterval = max(1, $preset['default_interval_days'] + $adjustment['adjustment_days']);
 
         return response()->json([
             'status' => 'ok',
             'watered_count' => 0,
             'total_water_ml' => 0,
-            'next_predicted_day' => $plant->default_interval_days,
-            'next_predicted_date' => Carbon::today()->addDays($plant->default_interval_days)->format('Y/m/d'),
+            'next_predicted_day' => $initialInterval,
+            'next_predicted_date' => Carbon::today()->addDays($initialInterval)->format('Y/m/d'),
+            'adjustment_days' => $adjustment['adjustment_days'],
+            'reasons' => $adjustment['reasons'],
         ]);
     }
 
@@ -119,6 +161,7 @@ class DemoController extends Controller
         $validated = $request->validate([
             'demo_day' => ['required', 'numeric', 'min:0', 'max:21'],
             'moisture' => ['required', 'numeric', 'min:0', 'max:100'],
+            'plant_label' => ['nullable', 'string', 'max:50'],
         ]);
 
         $user = $request->user();
@@ -127,8 +170,9 @@ class DemoController extends Controller
         $sentAt = now('Asia/Tokyo')->format('H:i:s');
         $lineLinked = ! empty($user->line_user_id);
         $moisturePercent = (int) floor((float) $validated['moisture']);
+        $targetName = $validated['plant_label'] ?? $plant->name;
 
-        $text = "【水やり記録デモ】{$plant->name}の水分が{$moisturePercent}%に下がりました。水やりしてください。";
+        $text = "【水やり記録デモ】{$targetName}の水分が{$moisturePercent}%に下がりました。水やりしてください。";
         $lineSent = $lineLinked && $line->push($user->line_user_id, $text);
 
         $result = match (true) {
@@ -142,7 +186,7 @@ class DemoController extends Controller
             'sent_at' => $sentAt,
             'line_linked' => $lineLinked,
             'line_sent' => $lineSent,
-            'message' => "【渇き検知】{$plant->name}の水分が{$moisturePercent}%に低下しました（{$result}）",
+            'message' => "【渇き検知】{$targetName}の水分が{$moisturePercent}%に低下しました（{$result}）",
         ]);
     }
 
