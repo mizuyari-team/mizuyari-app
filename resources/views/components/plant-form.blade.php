@@ -6,6 +6,7 @@
 
         return $input === null || is_scalar($input) ? $input : $default;
     };
+    $presets = \App\Services\PredictionService::PLANT_PRESETS;
 @endphp
 
 <form
@@ -13,11 +14,46 @@
     action="{{ $plant ? route('plants.update', $plant) : route('plants.store') }}"
     enctype="multipart/form-data"
     class="grid gap-4"
+    x-data="{
+        presets: @js($presets),
+        selectedPreset: '',
+        applyPreset(key) {
+            const preset = this.presets[key];
+            if (!preset) return;
+            this.selectedPreset = key;
+            const speciesInput = document.getElementById('plant-species');
+            const dailyBaseInput = document.getElementById('plant-daily-base');
+            if (speciesInput) speciesInput.value = preset.species;
+            if (dailyBaseInput) dailyBaseInput.value = preset.daily_base_ml;
+        }
+    }"
 >
     @csrf
     @if ($plant)
         @method('PATCH')
     @endif
+
+    @unless ($plant)
+        <div class="rounded-lg border border-[color:var(--plant-line)] p-3">
+            <p class="text-xs font-semibold text-[color:var(--plant-muted)]">
+                植物タイププリセットからかんたん入力（任意）
+            </p>
+            <div class="mt-2 flex flex-wrap gap-2">
+                @foreach ($presets as $key => $preset)
+                    <button
+                        type="button"
+                        @click="applyPreset('{{ $key }}')"
+                        :style="selectedPreset === '{{ $key }}'
+                            ? 'border-color: var(--plant-action); background-color: var(--plant-soft); font-weight: 700;'
+                            : 'border-color: var(--plant-line);'"
+                        class="plant-secondary rounded-lg border px-2.5 py-1.5 text-xs transition"
+                    >
+                        {{ $preset['label'] }}（{{ $preset['daily_base_ml'] }}mL/日）
+                    </button>
+                @endforeach
+            </div>
+        </div>
+    @endunless
 
     <div>
         <x-input-label for="plant-name" value="名前（必須）" />
