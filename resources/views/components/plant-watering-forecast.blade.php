@@ -6,7 +6,7 @@
     @if ($date)
         <time
             datetime="{{ $date->toDateString() }}"
-            @class(['font-semibold tabular-nums', 'text-3xl leading-tight tracking-tight sm:text-4xl' => $large])
+            @class(['font-semibold tabular-nums', 'text-xl leading-tight tracking-tight sm:text-2xl' => $large])
         >{{ $date->format('n月j日') }}</time>
         @if ($days < 0)
             <span class="inline-flex items-center gap-1 whitespace-nowrap text-xs font-semibold text-[color:var(--plant-overdue-text)] sm:text-sm">
