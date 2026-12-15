@@ -23,7 +23,7 @@
             ])>
                 <div class="flex flex-wrap items-end justify-between gap-x-3 gap-y-4 md:flex-col md:items-start">
                     <div>
-                        <h1 id="plant-list-heading" class="plant-page-title">今日の水やり</h1>
+                        <h1 id="plant-list-heading" class="text-2xl font-bold tracking-tight [overflow-wrap:anywhere] sm:text-3xl">今日の水やり</h1>
                         <time datetime="{{ $today->toDateString() }}" class="mt-2 block text-sm tabular-nums text-[color:var(--plant-muted)] sm:text-base">
                             {{ $today->copy()->locale('ja')->isoFormat('M月D日（ddd）') }}
                         </time>

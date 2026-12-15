@@ -1,8 +1,13 @@
+@php($desktopNavigation = $plantEditorial ? 'hidden sm:inline-flex' : 'inline-flex')
+
 <nav x-data="{ open: false }" class="bg-white border-b border-gray-100">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex h-16 items-stretch justify-between gap-3">
             <div class="flex items-center gap-6">
-                <a href="{{ route('dashboard') }}" lang="ja" class="inline-flex items-center gap-3 font-semibold text-[#274238]">
+                <a href="{{ route('dashboard') }}" lang="ja" @class([
+                    'inline-flex items-center gap-3 font-semibold text-[#274238]',
+                    'whitespace-nowrap' => $plantEditorial,
+                ])>
                     @if ($plantTheme ?? false)
                         <span class="size-3.5 -rotate-12 rounded-[80%_15%_80%_15%] bg-[var(--plant-action)]" aria-hidden="true"></span>
                         水やり記録
@@ -17,7 +22,7 @@
                     href="{{ route('calendar.index') }}"
                     lang="ja"
                     @class([
-                        'inline-flex items-center border-b-2 px-1 pt-1 text-sm font-semibold transition',
+                        $desktopNavigation.' items-center border-b-2 px-1 pt-1 text-sm font-semibold transition',
                         'border-[var(--plant-action,#274238)] text-[#274238]' => request()->routeIs('calendar.*'),
                         'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700' => ! request()->routeIs('calendar.*'),
                     ])
@@ -28,7 +33,7 @@
                     href="{{ route('summary.index') }}"
                     lang="ja"
                     @class([
-                        'inline-flex items-center border-b-2 px-1 pt-1 text-sm font-semibold transition',
+                        $desktopNavigation.' items-center border-b-2 px-1 pt-1 text-sm font-semibold transition',
                         'border-[var(--plant-action,#274238)] text-[#274238]' => request()->routeIs('summary.*'),
                         'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700' => ! request()->routeIs('summary.*'),
                     ])
@@ -40,7 +45,7 @@
                     href="{{ route('demo.index') }}"
                     lang="ja"
                     @class([
-                        'inline-flex items-center border-b-2 px-1 pt-1 text-sm font-semibold transition',
+                        $desktopNavigation.' items-center border-b-2 px-1 pt-1 text-sm font-semibold transition',
                         'border-[var(--plant-action,#274238)] text-[#274238]' => request()->routeIs('demo.*'),
                         'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700' => ! request()->routeIs('demo.*'),
                     ])
@@ -58,7 +63,10 @@
                     aria-checked="false"
                     x-bind:aria-checked="theme === 'dark'"
                     x-on:click="toggleTheme"
-                    class="plant-secondary ml-auto my-auto inline-flex min-h-11 items-center gap-2 rounded-full border px-3 text-xs font-semibold"
+                    @class([
+                        'plant-secondary ml-auto my-auto inline-flex min-h-11 items-center gap-2 rounded-full border px-3 text-xs font-semibold',
+                        'whitespace-nowrap' => $plantEditorial,
+                    ])
                 >
                     <span class="size-3 rounded-full border border-current" aria-hidden="true" x-bind:class="{ 'bg-current': theme === 'dark' }"></span>
                     <span x-text="theme === 'dark' ? 'ダーク' : 'ライト'">ライト</span>

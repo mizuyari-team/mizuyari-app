@@ -29,7 +29,7 @@
     <body class="font-sans antialiased">
         <div @class(['min-h-screen', 'plant-app' => $plantTheme, 'plant-app--editorial' => $plantEditorial, 'bg-gray-100' => ! $plantTheme])
             @if ($plantTheme) x-data="plantTheme" @endif>
-            @include($plantEditorial ? 'layouts.plant-navigation' : 'layouts.navigation')
+            @include('layouts.navigation')
 
             <!-- Page Heading -->
             @isset($header)

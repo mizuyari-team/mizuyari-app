@@ -10,7 +10,7 @@
                     <span aria-hidden="true">←</span> 今日の水やりへ
                 </a>
                 <div class="flex flex-wrap items-center justify-between gap-4">
-                    <h1 class="plant-page-title min-w-0">{{ $plant->name }}</h1>
+                    <h1 class="text-2xl font-bold tracking-tight [overflow-wrap:anywhere] sm:text-3xl min-w-0">{{ $plant->name }}</h1>
                     <x-plant-watering-button :$plant primary />
                 </div>
             </header>
