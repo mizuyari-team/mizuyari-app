@@ -44,7 +44,7 @@ class DemoControllerTest extends TestCase
         $user = User::factory()->create();
         $this->actingAs($user)->get(route('demo.index'));
 
-        $demoPlant = Plant::where('user_id', $user->id)->where('is_demo', true)->firstOrFail();
+        $demoPlant = Plant::where('user_id', $user->id)->where('is_demo', true)->orderBy('id')->firstOrFail();
 
         // 1回目：6日目に水やり（記録3件未満なので既定間隔5日 → 11日目予測）
         $res1 = $this->actingAs($user)->postJson(route('demo.water'), [
@@ -122,7 +122,7 @@ class DemoControllerTest extends TestCase
                 'next_predicted_day' => 5,
             ]);
 
-        $demoPlant = Plant::where('user_id', $user->id)->where('is_demo', true)->firstOrFail();
+        $demoPlant = Plant::where('user_id', $user->id)->where('is_demo', true)->orderBy('id')->firstOrFail();
         $this->assertSame(0, $demoPlant->wateringLogs()->count());
     }
 
@@ -215,5 +215,82 @@ class DemoControllerTest extends TestCase
             'moisture' => 25,
             'preset' => '任意の悪意あるテキスト',
         ])->assertStatus(422);
+    }
+
+    public function test_demo_screen_creates_three_pots_once(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->get(route('demo.index'))->assertOk();
+        $this->actingAs($user)->get(route('demo.index'))->assertOk();
+
+        $plants = Plant::where('user_id', $user->id)->where('is_demo', true)->orderBy('id')->get();
+        $this->assertCount(config('demo.pot_count'), $plants);
+        $this->assertSame('デモ用ポトス（仮想植木鉢）', $plants[0]->name);
+
+        $this->actingAs($user)->get(route('dashboard'))
+            ->assertOk()
+            ->assertDontSee('デモ用ハーブ')
+            ->assertDontSee('デモ用サボテン');
+    }
+
+    public function test_demo_water_records_log_per_pot(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user)->get(route('demo.index'));
+        $plants = Plant::where('user_id', $user->id)->where('is_demo', true)->orderBy('id')->get();
+
+        // 鉢1（観葉・既定5日）：6日目に水やり → 11日目予測
+        $this->actingAs($user)->postJson(route('demo.water'), ['pot' => 1, 'demo_day' => 6, 'preset' => 'foliage'])
+            ->assertOk()
+            ->assertJson(['pot' => 1, 'watered_count' => 1, 'total_water_ml' => 250, 'next_predicted_day' => 11]);
+
+        // 鉢3（多肉・既定12日）：6日目に水やり → 18日目予測
+        $this->actingAs($user)->postJson(route('demo.water'), ['pot' => 3, 'demo_day' => 6, 'preset' => 'succulent'])
+            ->assertOk()
+            ->assertJson(['pot' => 3, 'watered_count' => 1, 'total_water_ml' => 150, 'next_predicted_day' => 18]);
+
+        $this->assertSame(1, $plants[0]->wateringLogs()->count());
+        $this->assertSame(0, $plants[1]->wateringLogs()->count());
+        $this->assertSame(1, $plants[2]->wateringLogs()->count());
+    }
+
+    public function test_demo_reset_clears_only_the_given_pot(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user)->get(route('demo.index'));
+        $this->actingAs($user)->postJson(route('demo.water'), ['pot' => 1, 'demo_day' => 2])->assertOk();
+        $this->actingAs($user)->postJson(route('demo.water'), ['pot' => 2, 'demo_day' => 2])->assertOk();
+
+        $this->actingAs($user)->postJson(route('demo.reset'), ['pot' => 2, 'preset' => 'herb'])
+            ->assertOk()
+            ->assertJson(['pot' => 2, 'watered_count' => 0, 'next_predicted_day' => 3]);
+
+        $plants = Plant::where('user_id', $user->id)->where('is_demo', true)->orderBy('id')->get();
+        $this->assertSame(1, $plants[0]->wateringLogs()->count());
+        $this->assertSame(0, $plants[1]->wateringLogs()->count());
+    }
+
+    public function test_demo_notify_includes_pot_number_and_rejects_invalid_pot(): void
+    {
+        config(['services.line.token' => 'test-token']);
+        Http::fake(['api.line.me/*' => Http::response([], 200)]);
+
+        $user = User::factory()->create(['line_user_id' => 'U1234567890']);
+        $this->actingAs($user)->get(route('demo.index'));
+
+        $this->actingAs($user)->postJson(route('demo.notify'), [
+            'pot' => 2,
+            'demo_day' => 3.0,
+            'moisture' => 29,
+            'preset' => 'herb',
+        ])->assertOk()
+            ->assertJson([
+                'pot' => 2,
+                'message' => '【渇き検知】ハーブ・草花（デモ鉢2）の水分が29%に低下しました（LINE送信完了）',
+            ]);
+
+        $this->actingAs($user)->postJson(route('demo.water'), ['pot' => 99, 'demo_day' => 1])
+            ->assertStatus(422);
     }
 }
