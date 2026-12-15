@@ -23,38 +23,59 @@ class DemoController extends Controller
     public function index(Request $request): View
     {
         $user = $request->user();
-        $plant = $this->getOrCreateDemoPlant($user->id);
+        $plants = $this->ensureDemoPots($user->id);
 
-        $defaultPreset = $this->predictionService->getPreset('foliage');
         $autoAdjustment = $this->predictionService->calculateEnvironmentAdjustment('auto', 'standard');
         $initialSeason = 'spring_autumn';
         $adjustment = $this->predictionService->calculateEnvironmentAdjustment($initialSeason, 'standard');
-
-        $logs = $plant->wateringLogs()->orderBy('watered_at')->get();
         $baseDate = Carbon::today();
-        $nextPredictedDate = $this->predictionService->predictNextWateringDate(
-            $logs->pluck('watered_at'),
-            $defaultPreset['default_interval_days'],
-            $adjustment['adjustment_days']
-        );
 
-        $initialInterval = max(1, $defaultPreset['default_interval_days'] + $adjustment['adjustment_days']);
-        $nextPredictedDay = $nextPredictedDate
-            ? (int) $baseDate->diffInDays($nextPredictedDate->copy()->startOfDay(), false)
-            : $initialInterval;
+        $pots = [];
+        foreach ($plants as $slot => $plant) {
+            $presetKey = config("demo.pots.{$slot}.preset");
+            $preset = $this->predictionService->getPreset($presetKey);
+
+            $logs = $plant->wateringLogs()->orderBy('watered_at')->get();
+            $nextPredictedDate = $this->predictionService->predictNextWateringDate(
+                $logs->pluck('watered_at'),
+                $preset['default_interval_days'],
+                $adjustment['adjustment_days']
+            );
+            $initialInterval = max(1, $preset['default_interval_days'] + $adjustment['adjustment_days']);
+
+            $pots[] = [
+                'slot' => $slot,
+                'name' => $plant->name,
+                'presetKey' => $preset['key'],
+                'wateredCount' => $logs->count(),
+                'totalWaterMl' => (int) $logs->sum('amount_ml'),
+                'nextPredictedDay' => $nextPredictedDate
+                    ? (int) $baseDate->diffInDays($nextPredictedDate->copy()->startOfDay(), false)
+                    : $initialInterval,
+                'nextPredictedDate' => $nextPredictedDate?->format('Y/m/d'),
+            ];
+        }
+
+        $locations = collect(config('demo.locations'))
+            ->map(fn (array $l, string $key) => ['key' => $key, 'label' => $l['label']])
+            ->values()
+            ->all();
 
         return view('demo.index', [
-            'plant' => $plant,
+            'pots' => $pots,
+            'potNames' => collect($pots)->pluck('name')->all(),
             'presets' => PredictionService::PLANT_PRESETS,
-            'initialPresetKey' => 'foliage',
             'initialSeason' => $initialSeason,
             'initialEnvironment' => 'standard',
             'resolvedAutoSeason' => $autoAdjustment['resolved_season'],
+            'threshold' => (int) config('demo.threshold'),
+            'weathers' => config('demo.weather'),
+            'locations' => $locations,
+            'defaultLocation' => config('demo.default_location'),
+            'defaultWeather' => config('demo.default_weather'),
+            'autoWeather' => config('demo.auto_weather'),
+            'rainRecovery' => (float) config('demo.rain_recovery'),
             'hasLineLinked' => ! empty($user->line_user_id),
-            'initialLogCount' => $logs->count(),
-            'initialTotalWaterMl' => (int) $logs->sum('amount_ml'),
-            'initialNextPredictedDay' => $nextPredictedDay,
-            'initialNextPredictedDate' => $nextPredictedDate?->format('Y/m/d'),
         ]);
     }
 
@@ -67,15 +88,17 @@ class DemoController extends Controller
         $validated = $request->validate([
             'demo_day' => ['required', 'numeric', 'min:0', 'max:21'],
             'amount_ml' => ['nullable', 'integer', 'min:1', 'max:5000'],
+            'pot' => ['nullable', 'integer', 'between:1,'.config('demo.pot_count')],
             'preset' => ['nullable', 'string', Rule::in(array_keys(PredictionService::PLANT_PRESETS))],
             'season' => ['nullable', 'string', Rule::in(['auto', 'summer', 'spring_autumn', 'winter'])],
             'environment' => ['nullable', 'string', Rule::in(['standard', 'sunny_ac'])],
         ]);
 
         $user = $request->user();
-        $plant = $this->getOrCreateDemoPlant($user->id);
+        $slot = (int) ($validated['pot'] ?? 1);
+        $plant = $this->potPlant($user->id, $slot);
 
-        $preset = $this->predictionService->getPreset($validated['preset'] ?? 'foliage');
+        $preset = $this->predictionService->getPreset($validated['preset'] ?? config("demo.pots.{$slot}.preset"));
         $adjustment = $this->predictionService->calculateEnvironmentAdjustment(
             $validated['season'] ?? 'spring_autumn',
             $validated['environment'] ?? 'standard'
@@ -107,6 +130,7 @@ class DemoController extends Controller
 
         return response()->json([
             'status' => 'ok',
+            'pot' => $slot,
             'watered_count' => $logs->count(),
             'total_water_ml' => (int) $logs->sum('amount_ml'),
             'next_predicted_day' => $nextPredictedDay,
@@ -123,15 +147,17 @@ class DemoController extends Controller
     public function reset(Request $request): JsonResponse
     {
         $validated = $request->validate([
+            'pot' => ['nullable', 'integer', 'between:1,'.config('demo.pot_count')],
             'preset' => ['nullable', 'string', Rule::in(array_keys(PredictionService::PLANT_PRESETS))],
             'season' => ['nullable', 'string', Rule::in(['auto', 'summer', 'spring_autumn', 'winter'])],
             'environment' => ['nullable', 'string', Rule::in(['standard', 'sunny_ac'])],
         ]);
 
         $user = $request->user();
-        $plant = $this->getOrCreateDemoPlant($user->id);
+        $slot = (int) ($validated['pot'] ?? 1);
+        $plant = $this->potPlant($user->id, $slot);
 
-        $preset = $this->predictionService->getPreset($validated['preset'] ?? 'foliage');
+        $preset = $this->predictionService->getPreset($validated['preset'] ?? config("demo.pots.{$slot}.preset"));
         $adjustment = $this->predictionService->calculateEnvironmentAdjustment(
             $validated['season'] ?? 'spring_autumn',
             $validated['environment'] ?? 'standard'
@@ -143,6 +169,7 @@ class DemoController extends Controller
 
         return response()->json([
             'status' => 'ok',
+            'pot' => $slot,
             'watered_count' => 0,
             'total_water_ml' => 0,
             'next_predicted_day' => $initialInterval,
@@ -161,11 +188,13 @@ class DemoController extends Controller
         $validated = $request->validate([
             'demo_day' => ['required', 'numeric', 'min:0', 'max:21'],
             'moisture' => ['required', 'numeric', 'min:0', 'max:100'],
+            'pot' => ['nullable', 'integer', 'between:1,'.config('demo.pot_count')],
             'preset' => ['nullable', 'string', Rule::in(array_keys(PredictionService::PLANT_PRESETS))],
         ]);
 
         $user = $request->user();
-        $plant = $this->getOrCreateDemoPlant($user->id);
+        $slot = isset($validated['pot']) ? (int) $validated['pot'] : null;
+        $plant = $this->potPlant($user->id, $slot ?? 1);
 
         $sentAt = now('Asia/Tokyo')->format('H:i:s');
         $lineLinked = ! empty($user->line_user_id);
@@ -173,6 +202,10 @@ class DemoController extends Controller
         $targetName = isset($validated['preset'])
             ? $this->predictionService->getPreset($validated['preset'])['label']
             : $plant->name;
+        // 複数の鉢のうちどれか分かるよう、鉢の番号を付ける
+        if ($slot !== null) {
+            $targetName .= "（デモ鉢{$slot}）";
+        }
 
         $text = "【水やり記録デモ】{$targetName}の水分が{$moisturePercent}%に下がりました。水やりしてください。";
         $lineSent = $lineLinked && $line->push($user->line_user_id, $text);
@@ -185,6 +218,7 @@ class DemoController extends Controller
 
         return response()->json([
             'status' => 'ok',
+            'pot' => $slot,
             'sent_at' => $sentAt,
             'line_linked' => $lineLinked,
             'line_sent' => $lineSent,
@@ -193,23 +227,48 @@ class DemoController extends Controller
     }
 
     /**
-     * ログインユーザー専用のデモ植物（is_demo = true）を取得または作成する
+     * 鉢の番号（1〜）に対応するデモ植物を返す
      */
-    private function getOrCreateDemoPlant(int $userId): Plant
+    private function potPlant(int $userId, int $slot): Plant
     {
-        return Plant::firstOrCreate(
-            [
-                'user_id' => $userId,
-                'is_demo' => true,
-            ],
-            [
-                'name' => 'デモ用ポトス（仮想植木鉢）',
-                'species' => 'ポトス',
-                'location' => '発表会場・研究室',
-                'pot_size' => '中',
-                'daily_base_ml' => 100,
-                'default_interval_days' => 5,
-            ]
-        );
+        return $this->ensureDemoPots($userId)[$slot];
+    }
+
+    /**
+     * ログインユーザー専用のデモ植物（is_demo = true）を、鉢の数だけ用意して返す
+     * 鉢の番号は、デモ植物をid順に並べた位置（1始まり）で決まる
+     *
+     * @return array<int, Plant>
+     */
+    private function ensureDemoPots(int $userId): array
+    {
+        $existing = Plant::where('user_id', $userId)
+            ->where('is_demo', true)
+            ->orderBy('id')
+            ->get()
+            ->values();
+
+        $pots = [];
+        for ($slot = 1; $slot <= (int) config('demo.pot_count'); $slot++) {
+            $plant = $existing->get($slot - 1);
+
+            if ($plant === null) {
+                $preset = $this->predictionService->getPreset(config("demo.pots.{$slot}.preset"));
+                $plant = Plant::create([
+                    'user_id' => $userId,
+                    'is_demo' => true,
+                    'name' => config("demo.pots.{$slot}.name"),
+                    'species' => $preset['species'],
+                    'location' => '発表会場・研究室',
+                    'pot_size' => '中',
+                    'daily_base_ml' => $preset['daily_base_ml'],
+                    'default_interval_days' => $preset['default_interval_days'],
+                ]);
+            }
+
+            $pots[$slot] = $plant;
+        }
+
+        return $pots;
     }
 }
